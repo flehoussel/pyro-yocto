@@ -49,8 +49,10 @@ ENV LANG=en_US.UTF-8 \
 RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
-# Install bitbake setup to init env
-RUN pip3 install bitbake-setup
+# Install bitbake setup to init env. websockets lets bitbake reach the
+# upstream hash equivalence server (wss://) used by the sstate-mirror-cdn
+# fragment: without it, bitbake stops at startup.
+RUN pip3 install bitbake-setup websockets
 
 # bitbake's sanity checker refuses to run as root; switch to a regular user
 # for the rest of the container's life (matches crops/poky's "pokyuser").
