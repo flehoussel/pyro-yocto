@@ -61,16 +61,23 @@ jobs:
           printf '%s' "$RAUC_KEY" > credentials/rauc/rauc.key.pem
           chmod 600 credentials/rauc/rauc.key.pem
 
-      - name: Setup Yocto build environment
-        run: bitbake-setup init --non-interactive --setup-dir-name $BUILD_ENV pyro-wrynose.conf.json
-
       # Single step: the environment set by init-build-env is lost between steps.
-      - name: Enable fragments and build the image and bundle
+      - name: Set up the Yocto environment and build the image and bundle
         run: |
+          # Fetch the layers and create the build directory.
+          bitbake-setup init --non-interactive --setup-dir-name $BUILD_ENV pyro-wrynose.conf.json
+          # Source the build environment.
           . ./bitbake-builds/${BUILD_ENV}/build/init-build-env
+          # CI-only fragments, kept out of pyro-wrynose.conf.json so local
+          # builds do not get them.
           bitbake-config-build enable-fragment meta-pyronear/rm-work core/yocto/sstate-mirror-cdn
-          bitbake pyronear-image-${IMAGE_TYPE}
-          bitbake pyronear-bundle-${IMAGE_TYPE}
+          # bitbake-config-build leaves a bitbake server running that started
+          # before the fragments were enabled, and so ignores the hash
+          # equivalence server of sstate-mirror-cdn: stop it so the build
+          # starts a fresh one that reads them.
+          bitbake -m
+          # Build the image and its RAUC update bundle.
+          bitbake pyronear-image-${IMAGE_TYPE} pyronear-bundle-${IMAGE_TYPE}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
